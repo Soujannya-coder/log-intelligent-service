@@ -1,0 +1,445 @@
+openapi: 3.0.3
+info:
+  description: Enterprise-grade AI-powered observability and RCA platform
+  title: LogIntel AI API
+  version: 2.0.0
+servers:
+- url: https://api.logintel.ai/v2
+tags:
+- name: RCA
+- name: Logs
+- name: Anomalies
+- name: Jobs
+- name: Streaming
+- name: Webhooks
+- name: Health
+paths:
+  /analyze/root-cause:
+    post:
+      operationId: createRcaJob
+      parameters:
+      - explode: false
+        in: header
+        name: X-Trace-Id
+        required: false
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: X-Org-Id
+        required: true
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: X-Project-Id
+        required: true
+        schema:
+          type: string
+        style: simple
+      - explode: false
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalysisRequest"
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/createRcaJob_202_response"
+          description: Job accepted
+        "400":
+          description: Invalid input
+        "409":
+          description: Duplicate request (idempotency)
+      security:
+      - bearerAuth: []
+      summary: Start async RCA job
+      tags:
+      - RCA
+  /jobs/{job_id}:
+    get:
+      operationId: getJobStatus
+      parameters:
+      - explode: false
+        in: path
+        name: job_id
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobResponse"
+          description: Job status
+        "404":
+          description: Resource not found
+      security:
+      - bearerAuth: []
+      summary: Get job status/result
+      tags:
+      - Jobs
+  /webhooks:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookRequest"
+        required: true
+      responses:
+        "201":
+          description: Webhook registered
+      security:
+      - bearerAuth: []
+      summary: Register webhook endpoint
+      tags:
+      - Webhooks
+  /stream/rca/{job_id}:
+    get:
+      parameters:
+      - explode: false
+        in: path
+        name: job_id
+        required: true
+        schema:
+          type: string
+        style: simple
+      responses:
+        "200":
+          content:
+            text/event-stream:
+              schema:
+                type: string
+          description: Event stream
+      summary: Stream RCA progress (SSE)
+      tags:
+      - Streaming
+  /logs/search:
+    get:
+      parameters:
+      - explode: true
+        in: query
+        name: query
+        required: true
+        schema:
+          type: string
+        style: form
+      - explode: true
+        in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          type: integer
+        style: form
+      - explode: true
+        in: query
+        name: page_size
+        required: false
+        schema:
+          default: 50
+          maximum: 500
+          type: integer
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LogQueryResult"
+          description: Logs fetched
+      security:
+      - bearerAuth: []
+      summary: Natural Language Log Search
+      tags:
+      - Logs
+  /anomalies/detect:
+    post:
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/createRcaJob_202_response"
+          description: Job accepted
+      summary: Start anomaly detection job
+      tags:
+      - Anomalies
+  /health/baseline:
+    get:
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BaselineResponse"
+          description: Baseline metrics
+      summary: Get system baseline
+      tags:
+      - Health
+components:
+  parameters:
+    TraceId:
+      explode: false
+      in: header
+      name: X-Trace-Id
+      required: false
+      schema:
+        type: string
+      style: simple
+    OrgId:
+      explode: false
+      in: header
+      name: X-Org-Id
+      required: true
+      schema:
+        type: string
+      style: simple
+    ProjectId:
+      explode: false
+      in: header
+      name: X-Project-Id
+      required: true
+      schema:
+        type: string
+      style: simple
+    IdempotencyKey:
+      explode: false
+      in: header
+      name: Idempotency-Key
+      required: false
+      schema:
+        type: string
+      style: simple
+    JobId:
+      explode: false
+      in: path
+      name: job_id
+      required: true
+      schema:
+        type: string
+      style: simple
+    Query:
+      explode: true
+      in: query
+      name: query
+      required: true
+      schema:
+        type: string
+      style: form
+    Page:
+      explode: true
+      in: query
+      name: page
+      required: false
+      schema:
+        default: 1
+        type: integer
+      style: form
+    PageSize:
+      explode: true
+      in: query
+      name: page_size
+      required: false
+      schema:
+        default: 50
+        maximum: 500
+        type: integer
+      style: form
+  responses:
+    JobAccepted:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/createRcaJob_202_response"
+      description: Job accepted
+    JobStatus:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/JobResponse"
+      description: Job status
+    LogSearchSuccess:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/LogQueryResult"
+      description: Logs fetched
+    BaselineSuccess:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/BaselineResponse"
+      description: Baseline metrics
+    BadRequest:
+      description: Invalid input
+    Conflict:
+      description: Duplicate request (idempotency)
+    NotFound:
+      description: Resource not found
+  schemas:
+    AnalysisRequest:
+      example:
+        time_range:
+          start: 2000-01-23T04:56:07.000+00:00
+          end: 2000-01-23T04:56:07.000+00:00
+        alert_id: alert_id
+      properties:
+        alert_id:
+          title: alert_id
+          type: string
+        time_range:
+          $ref: "#/components/schemas/AnalysisRequest_time_range"
+      required:
+      - alert_id
+      - time_range
+      title: AnalysisRequest
+      type: object
+    JobResponse:
+      example:
+        result: "{}"
+        trace_id: trace_id
+        cost:
+          tokens_used: 0
+          estimated_cost_usd: 6.027456183070403
+        job_id: job_id
+        error: error
+        status: pending
+      properties:
+        job_id:
+          title: job_id
+          type: string
+        status:
+          enum:
+          - pending
+          - running
+          - completed
+          - failed
+          title: status
+          type: string
+        result:
+          nullable: true
+          title: result
+          type: object
+        error:
+          nullable: true
+          title: error
+          type: string
+        cost:
+          $ref: "#/components/schemas/Cost"
+        trace_id:
+          title: trace_id
+          type: string
+      title: JobResponse
+      type: object
+    Cost:
+      example:
+        tokens_used: 0
+        estimated_cost_usd: 6.027456183070403
+      properties:
+        tokens_used:
+          title: tokens_used
+          type: integer
+        estimated_cost_usd:
+          title: estimated_cost_usd
+          type: number
+      title: Cost
+      type: object
+    WebhookRequest:
+      example:
+        url: url
+        events:
+        - job.completed
+        - job.completed
+      properties:
+        url:
+          title: url
+          type: string
+        events:
+          items:
+            example: job.completed
+            type: string
+          title: events
+          type: array
+      required:
+      - url
+      title: WebhookRequest
+      type: object
+    LogQueryResult:
+      example:
+        hits:
+        - "{}"
+        - "{}"
+        dsl_query: "{}"
+      properties:
+        dsl_query:
+          title: dsl_query
+          type: object
+        hits:
+          items:
+            type: object
+          title: hits
+          type: array
+      title: LogQueryResult
+      type: object
+    BaselineResponse:
+      additionalProperties: true
+      type: object
+    ErrorResponse:
+      properties:
+        error_code:
+          type: string
+        message:
+          type: string
+        trace_id:
+          type: string
+      type: object
+    createRcaJob_202_response:
+      example:
+        job_id: job_id
+        status: pending
+      properties:
+        job_id:
+          title: job_id
+          type: string
+        status:
+          example: pending
+          title: status
+          type: string
+      title: createRcaJob_202_response
+      type: object
+    AnalysisRequest_time_range:
+      example:
+        start: 2000-01-23T04:56:07.000+00:00
+        end: 2000-01-23T04:56:07.000+00:00
+      properties:
+        start:
+          format: date-time
+          title: start
+          type: string
+        end:
+          format: date-time
+          title: end
+          type: string
+      title: AnalysisRequest_time_range
+      type: object
+  securitySchemes:
+    bearerAuth:
+      bearerFormat: JWT
+      scheme: bearer
+      type: http
